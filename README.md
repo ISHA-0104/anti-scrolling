@@ -1,20 +1,18 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://ai.google.dev/static/site-assets/images/share-ais-513315318.png" />
-</div>
+# Anti-Scroll App
 
-# Run and deploy your AI Studio app
+An application designed to help users minimize mindless scrolling and reclaim their time.
 
-This contains everything you need to run your app locally.
+## Features
+* [Add a feature here, e.g., Track screen time]
+* [Add a feature here, e.g., AI-driven interventions]
 
-View your app in AI Studio: https://ai.studio/apps/75df9bf9-671b-4b92-93c5-2de7dc71d75f
+## How to Run Locally
 
-## Run Locally
+### Prerequisites
+* Node.js installed on your machine.
 
-**Prerequisites:**  Node.js
-
-
-1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
+### Setup Instructions
+1. **Clone the repository**
+2. **Install dependencies:**
+   ```bash
+   npm install
