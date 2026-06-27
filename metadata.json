@@ -1,0 +1,6 @@
+{
+  "name": "FocusRethink",
+  "description": "An interactive, high-utility anti-doomscrolling intervention application with breathing pacing, witty reality checks, session limits, offline points tracking, and healthy habit alternatives.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

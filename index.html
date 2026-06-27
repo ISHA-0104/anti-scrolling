@@ -1,0 +1,990 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>FocusRethink — Dopamine Circuit Breaker</title>
+  
+  <!-- CSS Tailwind and Google Fonts -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Playfair+Display:ital,wght@0,600;0,700;1,400&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+  
+  <!-- Lucide Icons CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+            serif: ['"Playfair Display"', 'serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+        },
+      }
+    }
+  </script>
+
+  <style>
+    /* Premium custom scrollbar styling */
+    ::-webkit-scrollbar {
+      width: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0f172a; /* slate-900 */
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155; /* slate-700 */
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #475569; /* slate-600 */
+    }
+
+    /* Calming breathing pulse glow */
+    @keyframes calmGlow {
+      0%, 100% { box-shadow: 0 0 20px rgba(16, 185, 129, 0.2); }
+      50% { box-shadow: 0 0 40px rgba(16, 185, 129, 0.4); }
+    }
+    .breathing-anchor {
+      animation: calmGlow 4s infinite ease-in-out;
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 font-sans min-h-screen flex flex-col justify-between overflow-x-hidden selection:bg-emerald-500 selection:text-slate-950">
+
+  <!-- ==================== SCREEN 1: THE DOPAMINE CIRCUIT BREAKER (BREATH TIMER) ==================== -->
+  <div id="screenBreaker" class="fixed inset-0 bg-slate-950 z-50 flex flex-col justify-center items-center px-4 transition-all duration-700">
+    <div class="max-w-md w-full text-center space-y-8">
+      <div class="space-y-3">
+        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-semibold tracking-wider uppercase">
+          <i data-lucide="shield-alert" class="w-3.5 h-3.5"></i> Dopamine Circuit Breaker
+        </span>
+        <h1 class="text-3xl font-extrabold tracking-tight text-white font-sans sm:text-4xl">
+          Take a Conscious Pause
+        </h1>
+        <p class="text-sm text-slate-400 max-w-sm mx-auto leading-relaxed">
+          The attention-extraction algorithm is designed to keep you scrolling. Break the loop right now with just one 15-second guided deep breath.
+        </p>
+      </div>
+
+      <!-- Interactive Breathing Container -->
+      <div class="relative py-12 flex justify-center items-center">
+        <!-- Visual Pacing Anchor -->
+        <div id="breathAnchor" class="w-40 h-40 rounded-full bg-emerald-500/10 border-4 border-emerald-500 flex flex-col justify-center items-center transition-all duration-[5000ms] ease-in-out breathing-anchor scale-100">
+          <div class="text-center space-y-1">
+            <span id="breathStatusText" class="text-emerald-400 font-extrabold tracking-wide uppercase text-sm font-sans">Ready</span>
+            <span id="breathCountdown" class="block text-4xl font-black text-white font-mono">15</span>
+          </div>
+        </div>
+
+        <!-- Outer Decorative Rings -->
+        <div class="absolute w-52 h-52 rounded-full border border-dashed border-slate-800 pointer-events-none"></div>
+        <div class="absolute w-64 h-64 rounded-full border border-slate-900 pointer-events-none"></div>
+      </div>
+
+      <!-- Action & Progress Block -->
+      <div class="space-y-4">
+        <!-- Progress bar container -->
+        <div class="w-full bg-slate-900 h-2 rounded-full overflow-hidden border border-slate-800">
+          <div id="breathProgressBar" class="bg-gradient-to-r from-emerald-500 to-teal-400 h-full w-0 transition-all duration-1000"></div>
+        </div>
+
+        <button id="btnStartBreath" onclick="startBreathingSession()" class="group relative inline-flex items-center justify-center gap-2 px-8 py-4 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold rounded-xl transition-all duration-300 shadow-lg shadow-emerald-500/20 hover:shadow-emerald-500/30 overflow-hidden w-full sm:w-auto">
+          <span class="relative z-10 flex items-center gap-2">
+            Begin Paced Breath <i data-lucide="wind" class="w-4 h-4 transition-transform group-hover:translate-x-1"></i>
+          </span>
+          <span class="absolute inset-0 bg-white/10 translate-y-full group-hover:translate-y-0 transition-transform duration-300"></span>
+        </button>
+
+        <p class="text-xs text-slate-500 font-mono tracking-wider">
+          INHALING (5S) — HOLDING (5S) — EXHALING (5S)
+        </p>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- ==================== MAIN APPLICATION NAV & HEADER ==================== -->
+  <header class="border-b border-slate-900 bg-slate-950/80 backdrop-blur-md sticky top-0 z-40 px-4 sm:px-6 py-4">
+    <div class="max-w-6xl mx-auto flex flex-col sm:flex-row justify-between items-center gap-4">
+      <!-- Logo Block -->
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-emerald-500 to-emerald-300 flex items-center justify-center shadow-lg shadow-emerald-500/10">
+          <i data-lucide="brain" class="w-5.5 h-5.5 text-slate-950"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="text-lg font-black tracking-tight text-white font-sans">FocusRethink</span>
+            <span class="text-[10px] px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 font-mono font-bold">V1.2</span>
+          </div>
+          <p class="text-[11px] text-slate-400">Offline Intervention Center</p>
+        </div>
+      </div>
+
+      <!-- Statistics Dashboard Strip -->
+      <div class="flex items-center gap-4 w-full sm:w-auto justify-between sm:justify-end border-t border-slate-900 sm:border-0 pt-3 sm:pt-0">
+        <!-- Focus Points Score -->
+        <div class="flex items-center gap-3 bg-slate-900/60 px-4 py-2 rounded-xl border border-slate-800">
+          <div class="text-left">
+            <div class="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Score Level</div>
+            <div class="flex items-baseline gap-1.5">
+              <span id="userLevelBadge" class="text-sm font-black text-emerald-400 font-mono">LVL 1</span>
+              <span id="userPointsText" class="text-xs text-slate-300 font-mono font-semibold">(0 pts)</span>
+            </div>
+          </div>
+          <div class="w-16 bg-slate-800 h-1.5 rounded-full overflow-hidden">
+            <div id="levelProgressFill" class="bg-emerald-500 h-full w-0 transition-all duration-500"></div>
+          </div>
+        </div>
+
+        <!-- Emergency Reset/Settings Trigger -->
+        <button onclick="confirmResetData()" class="p-2.5 rounded-xl bg-slate-900/40 hover:bg-rose-500/10 border border-slate-800 hover:border-rose-500/20 text-slate-400 hover:text-rose-400 transition-all duration-200" title="Reset All Focus Data">
+          <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+
+  <!-- ==================== MAIN GRID DASHBOARD ==================== -->
+  <main class="max-w-6xl mx-auto px-4 sm:px-6 py-6 w-full flex-grow">
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      
+      <!-- ==================== COLUMN 1 & 2: TIMERS & HABITS ==================== -->
+      <div class="lg:col-span-2 space-y-6">
+        
+        <!-- MODULE 1: INTENTIONAL SESSION TIMER -->
+        <div class="bg-slate-900/40 rounded-2xl border border-slate-900 p-6 space-y-6 relative overflow-hidden backdrop-blur-sm">
+          <div class="flex justify-between items-start">
+            <div class="space-y-1">
+              <h2 class="text-lg font-bold text-white flex items-center gap-2">
+                <i data-lucide="hourglass" class="w-4 h-4 text-emerald-400"></i> Intentional Session Timer
+              </h2>
+              <p class="text-xs text-slate-400">Lock your device mentally by configuring a strict window. When zero is reached, you are blocked.</p>
+            </div>
+            <span id="timerStatusBadge" class="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-slate-800 text-slate-400 border border-slate-700">STBY</span>
+          </div>
+
+          <!-- Timer Configuration Block -->
+          <div id="timerConfigArea" class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+            <button onclick="setTimerDuration(10, '10 Sec (Test)')" class="px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-800 hover:border-emerald-500/40 text-slate-300 text-xs font-mono font-bold transition-all hover:-translate-y-0.5">
+              10 SEC
+            </button>
+            <button onclick="setTimerDuration(60, '1 Min (Test)')" class="px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-800 hover:border-emerald-500/40 text-slate-300 text-xs font-mono font-bold transition-all hover:-translate-y-0.5">
+              1 MIN
+            </button>
+            <button onclick="setTimerDuration(300, '5 Min')" class="px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-800 hover:border-emerald-500/40 text-slate-300 text-xs font-mono font-bold transition-all hover:-translate-y-0.5">
+              5 MIN
+            </button>
+            <button onclick="setTimerDuration(600, '10 Min')" class="px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-800 hover:border-emerald-500/40 text-slate-300 text-xs font-mono font-bold transition-all hover:-translate-y-0.5">
+              10 MIN
+            </button>
+            <button onclick="setTimerDuration(900, '15 Min')" class="col-span-2 sm:col-span-1 px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-800 hover:border-emerald-500/40 text-slate-300 text-xs font-mono font-bold transition-all hover:-translate-y-0.5">
+              15 MIN
+            </button>
+          </div>
+
+          <!-- Timer Display Area -->
+          <div class="bg-slate-950/60 rounded-xl border border-slate-900 p-6 flex flex-col sm:flex-row justify-between items-center gap-6">
+            <div class="flex items-center gap-4">
+              <div class="w-12 h-12 rounded-full bg-slate-900 flex items-center justify-center border border-slate-800 text-slate-400">
+                <i data-lucide="clock" class="w-5 h-5" id="timerIcon"></i>
+              </div>
+              <div>
+                <div id="timerDisplay" class="text-4xl font-black text-white font-mono tracking-tight">10:00</div>
+                <p id="timerDurationLabel" class="text-xs text-slate-400">Duration: Unset</p>
+              </div>
+            </div>
+
+            <!-- Controls Buttons -->
+            <div class="flex items-center gap-2 w-full sm:w-auto">
+              <button id="btnStartTimer" onclick="startSessionTimer()" disabled class="flex-grow sm:flex-grow-0 px-5 py-2.5 bg-emerald-500 text-slate-950 hover:bg-emerald-400 disabled:opacity-30 disabled:pointer-events-none font-extrabold rounded-xl text-xs uppercase tracking-wider transition-all flex items-center justify-center gap-1.5">
+                <i data-lucide="play" class="w-3.5 h-3.5"></i> Start
+              </button>
+              <button id="btnCancelTimer" onclick="cancelSessionTimer()" disabled class="flex-grow sm:flex-grow-0 px-5 py-2.5 bg-slate-900 hover:bg-rose-500/10 border border-slate-800 hover:border-rose-500/20 text-slate-400 hover:text-rose-400 disabled:opacity-30 disabled:pointer-events-none font-bold rounded-xl text-xs uppercase tracking-wider transition-all flex items-center justify-center gap-1.5">
+                <i data-lucide="square" class="w-3.5 h-3.5"></i> Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- MODULE 2: ALTERNATIVE OFFLINE ACTIONS GENERATOR -->
+        <div class="bg-slate-900/40 rounded-2xl border border-slate-900 p-6 space-y-6 relative overflow-hidden backdrop-blur-sm">
+          <div class="space-y-1">
+            <h2 class="text-lg font-bold text-white flex items-center gap-2">
+              <i data-lucide="compass" class="w-4 h-4 text-emerald-400"></i> Offline Action Compass
+            </h2>
+            <p class="text-xs text-slate-400">Replace addictive digital scrolling loops with low-friction, high-value real life replacements.</p>
+          </div>
+
+          <!-- Highlight Action Card -->
+          <div class="relative bg-gradient-to-b from-slate-900/80 to-slate-950 border border-slate-800 rounded-xl p-6 space-y-4">
+            <div class="flex justify-between items-start gap-4">
+              <div class="p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-400">
+                <i id="actionIconNode" data-lucide="activity" class="w-6 h-6"></i>
+              </div>
+              <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-400 uppercase tracking-widest font-semibold">Recommended Alternative</span>
+            </div>
+
+            <div class="space-y-2">
+              <h3 id="actionTitleText" class="text-lg font-bold text-white font-sans">Walk outside and look at the clouds</h3>
+              <p id="actionDescText" class="text-xs text-slate-400 leading-relaxed">
+                Disconnect your brain from pixels. A simple 2-minute visual stretch looking at sky gradients gives your dopamine receptors a chance to recover.
+              </p>
+            </div>
+
+            <!-- Card Bottom Buttons -->
+            <div class="flex flex-col sm:flex-row gap-3 pt-3">
+              <button onclick="commitToAlternativeAction()" class="flex-grow px-4 py-3 bg-emerald-500 text-slate-950 hover:bg-emerald-400 font-extrabold rounded-xl text-xs uppercase tracking-wider transition-all flex items-center justify-center gap-2">
+                <i data-lucide="check-circle" class="w-4 h-4"></i> Commit & Exit Dashboard (+10 pts)
+              </button>
+              <button onclick="shuffleAlternativeAction()" class="px-4 py-3 bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 font-semibold rounded-xl text-xs uppercase tracking-wider transition-all flex items-center justify-center gap-2">
+                <i data-lucide="shuffle" class="w-4 h-4"></i> Show Another
+              </button>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- ==================== COLUMN 3: REALITY CHECKS & STATISTICS ==================== -->
+      <div class="space-y-6">
+        
+        <!-- MODULE 3: HARSH REALITY CHECKS -->
+        <div class="bg-gradient-to-b from-rose-950/20 to-slate-950 rounded-2xl border border-rose-950/20 p-6 space-y-6 relative overflow-hidden">
+          <!-- Background decoration -->
+          <div class="absolute top-0 right-0 w-24 h-24 bg-rose-500/5 rounded-full filter blur-xl pointer-events-none"></div>
+
+          <div class="space-y-1">
+            <h2 class="text-md font-extrabold text-rose-400 flex items-center gap-2 uppercase tracking-widest text-xs">
+              <i data-lucide="skull" class="w-4 h-4"></i> Harsh Reality Check
+            </h2>
+            <p class="text-[11px] text-slate-400">Blunt antidote against passive algorithmic absorption.</p>
+          </div>
+
+          <!-- Quote display block -->
+          <div class="bg-slate-950 border border-slate-900 rounded-xl p-5 relative min-h-[140px] flex flex-col justify-between gap-4">
+            <span class="absolute top-3 left-4 text-rose-500/20 font-serif text-5xl pointer-events-none select-none">“</span>
+            
+            <p id="realityQuoteText" class="text-sm italic font-serif text-slate-300 leading-relaxed pt-2 pl-4">
+              The algorithm is extracting your precious hours to optimize ad click rates. Go live your real life.
+            </p>
+
+            <div class="flex justify-between items-center border-t border-slate-900 pt-3">
+              <span class="text-[10px] text-rose-400 font-mono tracking-wider">AI Reality Node</span>
+              <button onclick="generateRealityCheck()" class="inline-flex items-center gap-1 text-xs text-slate-400 hover:text-rose-400 transition-colors font-medium">
+                Cycle dose <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- MODULE 4: STATS & FOCUS HISTORY -->
+        <div class="bg-slate-900/40 rounded-2xl border border-slate-900 p-6 space-y-5">
+          <div class="space-y-1">
+            <h2 class="text-sm font-bold text-white flex items-center gap-2">
+              <i data-lucide="bar-chart-2" class="w-4 h-4 text-emerald-400"></i> Focus Metrics & Logs
+            </h2>
+            <p class="text-[11px] text-slate-400">Locally saved metrics of your screen-time interventions.</p>
+          </div>
+
+          <!-- Highlight Metric Boxes -->
+          <div class="grid grid-cols-2 gap-3 text-center">
+            <div class="bg-slate-950 border border-slate-900 p-3 rounded-xl">
+              <div class="text-[10px] text-slate-400 uppercase tracking-wider">Total Breaths</div>
+              <div id="statTotalBreaths" class="text-xl font-extrabold text-white font-mono mt-1">0</div>
+            </div>
+            <div class="bg-slate-950 border border-slate-900 p-3 rounded-xl">
+              <div class="text-[10px] text-slate-400 uppercase tracking-wider">Interventions</div>
+              <div id="statTotalInterventions" class="text-xl font-extrabold text-white font-mono mt-1">0</div>
+            </div>
+          </div>
+
+          <!-- Focus Logs List -->
+          <div class="space-y-2">
+            <div class="flex justify-between items-center text-[10px] text-slate-400 font-bold uppercase tracking-wider px-1">
+              <span>Recent Activity</span>
+              <span>Focus Log</span>
+            </div>
+
+            <div id="activityLogsContainer" class="space-y-2 max-h-[140px] overflow-y-auto pr-1 text-xs">
+              <!-- Logs loaded dynamically -->
+              <div class="text-center py-4 text-slate-500 italic">No logs recorded yet. Complete a breathing session!</div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+    </div>
+  </main>
+
+
+  <!-- ==================== SCREEN 3: LOCKOUT OVERLAY (TIME'S UP SCREEN) ==================== -->
+  <div id="screenLockout" class="fixed inset-0 bg-rose-950/98 z-50 flex flex-col justify-center items-center px-6 text-center space-y-6 transition-all duration-500 hidden backdrop-blur-md">
+    <div class="max-w-md w-full bg-slate-950 border-2 border-rose-500 rounded-3xl p-8 space-y-6 shadow-2xl shadow-rose-500/20">
+      <div class="w-16 h-16 rounded-full bg-rose-500/10 border border-rose-500/30 flex items-center justify-center text-rose-500 mx-auto">
+        <i data-lucide="ban" class="w-8 h-8"></i>
+      </div>
+
+      <div class="space-y-2">
+        <h1 class="text-2xl sm:text-3xl font-black text-white uppercase tracking-tight">Time's Up!</h1>
+        <p class="text-sm text-slate-300 leading-relaxed">
+          Your self-allocated attention budget has fully expired. Step away from this device immediately to claim your focus rewards.
+        </p>
+      </div>
+
+      <!-- Emergency escape option -->
+      <div class="bg-slate-900/80 p-4 rounded-xl border border-slate-800 text-left space-y-2">
+        <div class="flex justify-between items-center">
+          <span class="text-xs font-bold text-emerald-400 font-mono">+10 Bonus Focus Points</span>
+          <span class="text-[10px] font-mono text-slate-500 bg-slate-950 px-2 py-0.5 rounded">Rewarding Self-Control</span>
+        </div>
+        <p class="text-[11px] text-slate-400">
+          Click below to declare that you are closing this device, claim your points, and reset your dopamine cycle.
+        </p>
+      </div>
+
+      <button onclick="claimLockoutRewardAndReset()" class="w-full py-4 bg-rose-500 hover:bg-rose-400 text-slate-950 font-black rounded-xl text-sm uppercase tracking-wider transition-all duration-300 shadow-lg shadow-rose-500/20">
+        I am closing the screen now
+      </button>
+    </div>
+  </div>
+
+
+  <!-- ==================== SCREEN 4: OFFLINE COMMIT OVERLAY (SCREEN SAVER) ==================== -->
+  <div id="screenSaver" class="fixed inset-0 bg-slate-950 z-50 flex flex-col justify-center items-center px-6 text-center space-y-6 transition-all duration-500 hidden">
+    <div class="max-w-md w-full space-y-8">
+      <div class="space-y-4">
+        <div class="w-16 h-16 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 mx-auto">
+          <i data-lucide="hourglass" class="w-8 h-8 animate-spin" style="animation-duration: 8s;"></i>
+        </div>
+        
+        <h1 class="text-3xl font-black text-white font-sans">Excellent Decision!</h1>
+        <p class="text-sm text-slate-400 leading-relaxed max-w-sm mx-auto">
+          You committed to doing the alternative offline activity:
+        </p>
+      </div>
+
+      <!-- Curated Committed Action text box -->
+      <div class="bg-slate-900 border border-slate-800 p-6 rounded-2xl">
+        <h3 id="saverActionTitle" class="text-lg font-bold text-white font-sans text-emerald-400">Do 10 deep air squats</h3>
+        <p id="saverActionDesc" class="text-xs text-slate-400 mt-2 leading-relaxed">
+          Disconnect from the screen, stand up, and perform 10 bodyweight squats to restore your posture.
+        </p>
+      </div>
+
+      <div class="space-y-4 pt-4">
+        <p class="text-xs text-slate-500 font-mono tracking-wider uppercase">
+          Locked to prevent instant scrolling relapse
+        </p>
+
+        <!-- Dynamic cooldown timer till unlock -->
+        <div class="text-xs text-slate-400">
+          Emergency unlock available in <span id="saverCooldownCounter" class="font-bold text-emerald-400 font-mono">15</span> seconds.
+        </div>
+
+        <button id="btnUnlockSaver" disabled onclick="exitSaverScreen()" class="px-6 py-2.5 bg-slate-900 border border-slate-800 hover:border-slate-700 text-slate-400 hover:text-slate-200 disabled:opacity-30 disabled:pointer-events-none font-bold rounded-xl text-xs uppercase tracking-wider transition-all">
+          Unlock Dashboard
+        </button>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- ==================== FOOTER ==================== -->
+  <footer class="border-t border-slate-900 bg-slate-950/60 py-6 px-4 text-center text-xs text-slate-500 font-mono space-y-1">
+    <p>FocusRethink — Interactive Dopamine Interrupt Tool</p>
+    <p class="text-[10px] text-slate-600">Saved locally in browser container memory. Clear cookies or click reset to wipe data.</p>
+  </footer>
+
+
+  <!-- ==================== SOUND SYNTHESIZER & LOGIC SCRIPTS ==================== -->
+  <script>
+    // Quotes Database (15 blunt AI reality-checks)
+    const realityQuotes = [
+      "The algorithm is extracting your precious hours to optimize ad click rates. Go live your real life.",
+      "Instagram is not making you happy. It is just keeping you occupied so you do not have to think.",
+      "No one on their deathbed ever said, 'I wish I spent more time scrolling through random video feeds.'",
+      "An hour of scrolling is an hour of your life traded to a multi-billion dollar server farm. Was it worth it?",
+      "The people you are watching on screen are busy living their lives. Why are you pausing yours to watch them?",
+      "You are seeking validation from pixels while the actual physical world is waiting for your attention.",
+      "That notification is not urgent. It is just a psychological trigger engineered by a team of highly-paid growth hackers.",
+      "Put the screen down. Your eyes are dry, your neck is bent, and your real world awaits.",
+      "Your attention span is being chopped into 10-second segments to be sold to the highest bidder.",
+      "You opened this tab to check one quick thing. That was forty-five minutes ago. Wake up.",
+      "Doomscrolling is the modern equivalent of staring into a blank refrigerator hoping food will magically appear.",
+      "A beautiful sunset is happening somewhere, or a book is waiting, or your body wants to stretch. Anything is better than this screen.",
+      "The algorithm knows you better than you know yourself. Defy it by closing the tab right now.",
+      "Nothing of lasting value has ever been discovered on page 42 of an infinite scroll.",
+      "Your life is passing by. Every millisecond spent watching strangers is a millisecond you cannot get back."
+    ];
+
+    // Curated offline actions list
+    const offlineActions = [
+      {
+        title: "Do 10 deep air squats or 10 pushups",
+        desc: "Stand up, shake off the lethargy, and perform 10 air squats or pushups. It raises your heart rate, sends oxygen to your brain, and interrupts muscle stagnation.",
+        icon: "activity"
+      },
+      {
+        title: "Drink a cold glass of water",
+        desc: "Most screen fatigue is actually mild dehydration. Walk to the kitchen, pour a full glass of water, and drink it slowly without touching any screen.",
+        icon: "droplet"
+      },
+      {
+        title: "The 20-20-20 visual stretch",
+        desc: "Look away from your computer. Find an object roughly 20 feet away and stare at it for 20 seconds. This relaxes your ciliary muscles and prevents screen strain.",
+        icon: "eye"
+      },
+      {
+        title: "Read two pages of a physical book",
+        desc: "Grab any book lying around. Open it to a random page or your current chapter, read exactly two pages, and digest the information away from blue light.",
+        icon: "book-open"
+      },
+      {
+        title: "Write down 3 quick daily targets",
+        desc: "Take a real piece of paper and a pen. Write down three specific targets you want to complete offline today. Focus on what actually matters.",
+        icon: "pen-tool"
+      },
+      {
+        title: "Tidy up your immediate workspace",
+        desc: "Clear off trash, fold a stray jacket, wipe down your keyboard, or align your notebook. A clear physical desk immediately translates into mental clarity.",
+        icon: "sparkles"
+      },
+      {
+        title: "Send a brief text to a real friend",
+        desc: "Reach out to someone in your life with a low-stakes text message (e.g. 'Hey, thinking of you! Let's catch up soon.'). Value human connection over artificial pixels.",
+        icon: "message-square"
+      },
+      {
+        title: "Stretch your neck and shoulders",
+        desc: "Slowly roll your neck 5 times clockwise, then 5 times counter-clockwise. Pull your shoulders back and hold for 10 seconds. Release built-up desktop tension.",
+        icon: "accessibility"
+      }
+    ];
+
+    // Audio Context Setup
+    let audioCtx = null;
+
+    function initAudio() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+    }
+
+    // Gentle 8-bit sound synthesizers
+    function playSound(type) {
+      try {
+        initAudio();
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+
+        if (type === 'tick') {
+          // Soft click for breathing cadence
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(440, now);
+          gain.gain.setValueAtTime(0.01, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+          osc.start();
+          osc.stop(now + 0.05);
+        } else if (type === 'success') {
+          // Uplifting clean chime
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(523.25, now); // C5
+          osc.frequency.setValueAtTime(659.25, now + 0.12); // E5
+          osc.frequency.setValueAtTime(783.99, now + 0.24); // G5
+          gain.gain.setValueAtTime(0.04, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+          osc.start();
+          osc.stop(now + 0.45);
+        } else if (type === 'alarm') {
+          // Slightly alerting chime (repeating)
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(330, now);
+          osc.frequency.linearRampToValueAtTime(220, now + 0.3);
+          gain.gain.setValueAtTime(0.05, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+          osc.start();
+          osc.stop(now + 0.3);
+        } else if (type === 'exit') {
+          // Downward soft wind down chime
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(392.00, now); // G4
+          osc.frequency.setValueAtTime(261.63, now + 0.15); // C4
+          gain.gain.setValueAtTime(0.03, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+          osc.start();
+          osc.stop(now + 0.3);
+        }
+      } catch (e) {
+        console.warn('Audio play restricted by browser policy', e);
+      }
+    }
+
+    // Persistent State Management variables
+    let points = 0;
+    let breathsCount = 0;
+    let interventionsCount = 0;
+    let activityLogs = [];
+
+    // Breathing specific variables
+    let breathTimerInterval = null;
+    let breathTimeLeft = 15;
+    let breathActiveState = false; // Is breathing running?
+
+    // Session Timer variables
+    let sessionTimerInterval = null;
+    let sessionTimeLeft = 0;
+    let sessionOriginalDuration = 0;
+    let sessionIsRunning = false;
+    let alarmInterval = null;
+
+    // Cooldown variables
+    let saverInterval = null;
+    let saverTimeLeft = 15;
+
+    // Load initial user stats
+    function loadStats() {
+      try {
+        points = parseInt(localStorage.getItem('focusRethink_points') || '0');
+        breathsCount = parseInt(localStorage.getItem('focusRethink_breaths') || '0');
+        interventionsCount = parseInt(localStorage.getItem('focusRethink_interventions') || '0');
+        
+        const loadedLogs = localStorage.getItem('focusRethink_logs');
+        if (loadedLogs) {
+          activityLogs = JSON.parse(loadedLogs);
+        } else {
+          activityLogs = [];
+        }
+      } catch (e) {
+        console.warn('LocalStorage error, using defaults', e);
+      }
+      
+      updateStatsUI();
+    }
+
+    // Save user stats
+    function saveStats() {
+      try {
+        localStorage.setItem('focusRethink_points', points);
+        localStorage.setItem('focusRethink_breaths', breathsCount);
+        localStorage.setItem('focusRethink_interventions', interventionsCount);
+        localStorage.setItem('focusRethink_logs', JSON.stringify(activityLogs));
+      } catch (e) {
+        console.warn('Failed to persist focus stats', e);
+      }
+      
+      updateStatsUI();
+    }
+
+    // Update UI Elements with State
+    function updateStatsUI() {
+      // Points & Level Calculation (50 points per Level)
+      const currentLevel = Math.floor(points / 50) + 1;
+      const pointsTowardsNextLevel = points % 50;
+      const levelProgressPercent = (pointsTowardsNextLevel / 50) * 100;
+
+      document.getElementById('userLevelBadge').textContent = `LVL ${currentLevel}`;
+      document.getElementById('userPointsText').textContent = `(${points} pts)`;
+      document.getElementById('levelProgressFill').style.width = `${levelProgressPercent}%`;
+
+      document.getElementById('statTotalBreaths').textContent = breathsCount;
+      document.getElementById('statTotalInterventions').textContent = interventionsCount;
+
+      // Render Activity Logs List
+      const logsContainer = document.getElementById('activityLogsContainer');
+      logsContainer.innerHTML = '';
+
+      if (activityLogs.length === 0) {
+        logsContainer.innerHTML = '<div class="text-center py-4 text-slate-500 italic">No logs recorded yet. Complete a breathing session!</div>';
+      } else {
+        activityLogs.slice(0, 5).forEach(log => {
+          const date = new Date(log.timestamp);
+          const timeString = date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+          
+          logsContainer.innerHTML += `
+            <div class="flex items-center justify-between p-2.5 rounded-lg bg-slate-950 border border-slate-900/60 hover:border-slate-800 transition-colors">
+              <div class="space-y-0.5 max-w-[70%]">
+                <p class="font-semibold text-slate-200 truncate">${log.desc}</p>
+                <p class="text-[9px] text-slate-500 font-mono">${timeString}</p>
+              </div>
+              <span class="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/10">
+                +${log.points} PTS
+              </span>
+            </div>
+          `;
+        });
+      }
+    }
+
+    // Add activity log entry
+    function addActivityLog(desc, pts) {
+      const newLog = {
+        id: Date.now() + Math.random().toString(36).substr(2, 9),
+        desc: desc,
+        points: pts,
+        timestamp: Date.now()
+      };
+      
+      activityLogs.unshift(newLog);
+      points += pts;
+      saveStats();
+    }
+
+    // Confirm wiping all persistent local storage
+    function confirmResetData() {
+      if (confirm("Are you sure you want to reset all your FocusRethink points, level, and logs? This will delete all progress.")) {
+        try {
+          localStorage.clear();
+        } catch (e) {}
+        
+        points = 0;
+        breathsCount = 0;
+        interventionsCount = 0;
+        activityLogs = [];
+        
+        saveStats();
+        playSound('exit');
+        
+        // Return to breathing screen lockout state
+        document.getElementById('screenBreaker').classList.remove('opacity-0', 'pointer-events-none');
+        document.getElementById('btnStartBreath').disabled = false;
+        document.getElementById('breathStatusText').textContent = "Ready";
+        document.getElementById('breathCountdown').textContent = "15";
+        document.getElementById('breathProgressBar').style.width = '0%';
+        
+        // Reset timer
+        cancelSessionTimer();
+      }
+    }
+
+
+    /* =========================================================================
+       DOPAMINE CIRCUIT BREAKER (GUIDED BREATHING SESSION)
+       ========================================================================= */
+    function startBreathingSession() {
+      initAudio();
+      
+      // Setup state
+      breathActiveState = true;
+      breathTimeLeft = 15;
+      document.getElementById('btnStartBreath').disabled = true;
+      
+      const anchor = document.getElementById('breathAnchor');
+      const statusText = document.getElementById('breathStatusText');
+      const countdownNode = document.getElementById('breathCountdown');
+      const progressFill = document.getElementById('breathProgressBar');
+
+      // Immediate first tick styling
+      statusText.textContent = "Inhale";
+      anchor.style.transform = "scale(1.4)";
+      anchor.style.borderColor = "#10b981"; // emerald-500
+      progressFill.style.width = `${((15 - breathTimeLeft) / 15) * 100}%`;
+      playSound('tick');
+
+      if (breathTimerInterval) clearInterval(breathTimerInterval);
+      
+      breathTimerInterval = setInterval(() => {
+        breathTimeLeft--;
+        countdownNode.textContent = breathTimeLeft;
+        progressFill.style.width = `${((15 - breathTimeLeft) / 15) * 100}%`;
+
+        // Determine pacing based on 15s sequence
+        // 15 - 10: Inhale (5 seconds)
+        // 10 - 5: Hold (5 seconds)
+        // 5 - 0: Exhale (5 seconds)
+        
+        if (breathTimeLeft > 10) {
+          // Inhaling state
+          statusText.textContent = "Inhale";
+          anchor.style.transform = "scale(1.4)";
+          anchor.style.borderColor = "#10b981"; // emerald-500
+          playSound('tick');
+        } else if (breathTimeLeft > 5) {
+          // Holding state
+          statusText.textContent = "Hold";
+          anchor.style.transform = "scale(1.4)";
+          anchor.style.borderColor = "#f59e0b"; // amber-500
+          playSound('tick');
+        } else if (breathTimeLeft > 0) {
+          // Exhaling state
+          statusText.textContent = "Exhale";
+          anchor.style.transform = "scale(1.0)";
+          anchor.style.borderColor = "#3b82f6"; // blue-500
+          playSound('tick');
+        } else {
+          // Completed breathing session!
+          clearInterval(breathTimerInterval);
+          breathActiveState = false;
+          
+          statusText.textContent = "Unlocked";
+          anchor.style.transform = "scale(1.0)";
+          anchor.style.borderColor = "#10b981";
+          playSound('success');
+
+          // Increment breath statistic
+          breathsCount++;
+          
+          // Add reward focus points & log activity
+          addActivityLog("Dopamine Circuit Breaker Reset", 10);
+          
+          // Animate and hide screen blocker with a transition delay
+          setTimeout(() => {
+            document.getElementById('screenBreaker').classList.add('opacity-0', 'pointer-events-none');
+          }, 800);
+        }
+      }, 1000);
+    }
+
+
+    /* =========================================================================
+       HARSH REALITY CHECK GENERATOR
+       ========================================================================= */
+    function generateRealityCheck() {
+      initAudio();
+      
+      const quoteText = document.getElementById('realityQuoteText');
+      
+      // Pick a random quote excluding the exact current quote if possible
+      let newQuote = quoteText.textContent;
+      while (newQuote === quoteText.textContent) {
+        newQuote = realityQuotes[Math.floor(Math.random() * realityQuotes.length)];
+      }
+
+      // Quick fade-out/fade-in animation using Tailwind class transitions
+      quoteText.classList.add('opacity-0');
+      setTimeout(() => {
+        quoteText.textContent = newQuote;
+        quoteText.classList.remove('opacity-0');
+        playSound('tick');
+      }, 150);
+    }
+
+
+    /* =========================================================================
+       INTENTIONAL SESSION TIMER
+       ========================================================================= */
+    function setTimerDuration(seconds, label) {
+      initAudio();
+      
+      if (sessionIsRunning) {
+        alert("Please cancel the active session timer first before reconfiguring.");
+        return;
+      }
+
+      sessionTimeLeft = seconds;
+      sessionOriginalDuration = seconds;
+      
+      updateTimerDisplay();
+      document.getElementById('timerDurationLabel').textContent = `Duration: ${label}`;
+      document.getElementById('btnStartTimer').disabled = false;
+      
+      playSound('tick');
+    }
+
+    function updateTimerDisplay() {
+      const minutes = Math.floor(sessionTimeLeft / 60);
+      const seconds = sessionTimeLeft % 60;
+      
+      const formattedMin = String(minutes).padStart(2, '0');
+      const formattedSec = String(seconds).padStart(2, '0');
+      
+      document.getElementById('timerDisplay').textContent = `${formattedMin}:${formattedSec}`;
+    }
+
+    function startSessionTimer() {
+      initAudio();
+      if (sessionIsRunning || sessionTimeLeft <= 0) return;
+
+      sessionIsRunning = true;
+      document.getElementById('timerStatusBadge').textContent = "RUNNING";
+      document.getElementById('timerStatusBadge').classList.replace('bg-slate-800', 'bg-emerald-500/20');
+      document.getElementById('timerStatusBadge').classList.replace('text-slate-400', 'text-emerald-400');
+      
+      document.getElementById('btnStartTimer').disabled = true;
+      document.getElementById('btnCancelTimer').disabled = false;
+      
+      document.getElementById('timerIcon').classList.add('animate-spin');
+      document.getElementById('timerIcon').style.animationDuration = '4s';
+
+      playSound('success');
+
+      sessionTimerInterval = setInterval(() => {
+        sessionTimeLeft--;
+        updateTimerDisplay();
+
+        if (sessionTimeLeft <= 0) {
+          // Timer finished! Trigger persistent modal lockout block
+          triggerLockoutScreen();
+        }
+      }, 1000);
+    }
+
+    function cancelSessionTimer() {
+      initAudio();
+      if (sessionTimerInterval) clearInterval(sessionTimerInterval);
+      
+      sessionIsRunning = false;
+      sessionTimeLeft = 0;
+      updateTimerDisplay();
+
+      document.getElementById('timerStatusBadge').textContent = "STBY";
+      document.getElementById('timerStatusBadge').className = "px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-slate-800 text-slate-400 border border-slate-700";
+      
+      document.getElementById('timerDurationLabel').textContent = "Duration: Unset";
+      document.getElementById('btnStartTimer').disabled = true;
+      document.getElementById('btnCancelTimer').disabled = true;
+      
+      document.getElementById('timerIcon').classList.remove('animate-spin');
+      playSound('exit');
+    }
+
+    // Trigger persistent full screen modal block
+    function triggerLockoutScreen() {
+      if (sessionTimerInterval) clearInterval(sessionTimerInterval);
+      sessionIsRunning = false;
+      
+      // Stop timer icon spin
+      document.getElementById('timerIcon').classList.remove('animate-spin');
+
+      // Clear layout and pop lock modal
+      document.getElementById('screenLockout').classList.remove('hidden');
+
+      // Beep warning sound loop
+      playSound('alarm');
+      if (alarmInterval) clearInterval(alarmInterval);
+      alarmInterval = setInterval(() => {
+        if (!document.getElementById('screenLockout').classList.contains('hidden')) {
+          playSound('alarm');
+        } else {
+          clearInterval(alarmInterval);
+        }
+      }, 1800);
+    }
+
+    function claimLockoutRewardAndReset() {
+      // Clear alert sounds
+      if (alarmInterval) clearInterval(alarmInterval);
+      
+      // Add +10 Focus Points reward
+      interventionsCount++;
+      addActivityLog("Timer Budget Maintained", 10);
+      playSound('success');
+
+      // Close alarm overlay screen
+      document.getElementById('screenLockout').classList.add('hidden');
+
+      // Reset timer UI states
+      cancelSessionTimer();
+
+      // Return user back to breathing breaker page to force another reset before returning
+      document.getElementById('screenBreaker').classList.remove('opacity-0', 'pointer-events-none');
+      document.getElementById('btnStartBreath').disabled = false;
+      document.getElementById('breathStatusText').textContent = "Ready";
+      document.getElementById('breathCountdown').textContent = "15";
+      document.getElementById('breathProgressBar').style.width = '0%';
+    }
+
+
+    /* =========================================================================
+       ALTERNATIVE HABITS SHUFFLE & EXITS
+       ========================================================================= */
+    let currentAlternativeIndex = 0;
+
+    function shuffleAlternativeAction() {
+      initAudio();
+      
+      const titleNode = document.getElementById('actionTitleText');
+      const descNode = document.getElementById('actionDescText');
+      const iconNode = document.getElementById('actionIconNode');
+
+      let newIdx = currentAlternativeIndex;
+      while (newIdx === currentAlternativeIndex) {
+        newIdx = Math.floor(Math.random() * offlineActions.length);
+      }
+      currentAlternativeIndex = newIdx;
+      const selected = offlineActions[currentAlternativeIndex];
+
+      // Quick smooth visual transitions
+      titleNode.classList.add('opacity-0');
+      descNode.classList.add('opacity-0');
+
+      setTimeout(() => {
+        titleNode.textContent = selected.title;
+        descNode.textContent = selected.desc;
+        
+        // Re-generate icon dynamically using Lucide data-attributes
+        iconNode.setAttribute('data-lucide', selected.icon);
+        lucide.createIcons();
+
+        titleNode.classList.remove('opacity-0');
+        descNode.classList.remove('opacity-0');
+        playSound('tick');
+      }, 150);
+    }
+
+    // Commit to alternative habits
+    function commitToAlternativeAction() {
+      initAudio();
+      const selected = offlineActions[currentAlternativeIndex];
+
+      // Add points & update logs
+      interventionsCount++;
+      addActivityLog(`Commitment: ${selected.title}`, 10);
+
+      // Configure Screen Saver blocks
+      document.getElementById('saverActionTitle').textContent = selected.title;
+      document.getElementById('saverActionDesc').textContent = selected.desc;
+
+      // Bring up locked screen saver overlay to force user to step away
+      document.getElementById('screenSaver').classList.remove('hidden');
+      playSound('exit');
+
+      // Set mandatory 15 seconds real-world cooldown
+      saverTimeLeft = 15;
+      document.getElementById('saverCooldownCounter').textContent = saverTimeLeft;
+      document.getElementById('btnUnlockSaver').disabled = true;
+
+      if (saverInterval) clearInterval(saverInterval);
+      saverInterval = setInterval(() => {
+        saverTimeLeft--;
+        document.getElementById('saverCooldownCounter').textContent = saverTimeLeft;
+
+        if (saverTimeLeft <= 0) {
+          clearInterval(saverInterval);
+          // Enable unlock button so user can recover screen dashboard
+          document.getElementById('btnUnlockSaver').disabled = false;
+          playSound('success');
+        } else {
+          playSound('tick');
+        }
+      }, 1000);
+    }
+
+    function exitSaverScreen() {
+      initAudio();
+      document.getElementById('screenSaver').classList.add('hidden');
+      playSound('success');
+    }
+
+
+    // Primary startup sequence
+    window.addEventListener('load', () => {
+      loadStats();
+      lucide.createIcons();
+    });
+  </script>
+</body>
+</html>
